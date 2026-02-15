@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Registro de Viagens - Caminhões</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print {
+            @page {
+                size: landscape;
+                margin: 0.3cm;
+            }
+            body {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .min-h-screen {
+                min-height: auto !important;
+            }
+            .container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+            }
+            .space-y-4, .space-y-6 {
+                gap: 0 !important;
+            }
+            .print-header {
+                text-align: center !important;
+                margin-bottom: 10px !important;
+            }
+            .print-header h1 {
+                font-size: 16px !important;
+                font-weight: bold !important;
+                margin-bottom: 5px !important;
+            }
+            .print-header p {
+                font-size: 11px !important;
+            }
+            table {
+                page-break-inside: auto;
+                font-size: 10px;
+                table-layout: fixed;
+                width: 100% !important;
+                margin: 0 !important;
+                border-collapse: collapse !important;
+            }
+            thead {
+                font-size: 10px;
+            }
+            tbody {
+                font-size: 9px;
+            }
+            tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            input, textarea {
+                font-size: 9px !important;
+                color: #000000 !important;
+                border: none !important;
+                background: transparent !important;
+                padding: 2px !important;
+            }
+            .valor-cell {
+                font-size: 8px !important;
+                color: #000000 !important;
+            }
+            .totais-row {
+                font-size: 12px !important;
+                font-weight: bold !important;
+                color: #1e40af !important;
+                border-top: 2px solid #1e40af !important;
+                border-bottom: 2px solid #1e40af !important;
+            }
+            .bg-gray-100 {
+                background-color: #f3f4f6 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .bg-gray-50 {
+                background-color: #f9fafb !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .print-overview-grid {
+                display: grid !important;
+                grid-template-columns: repeat(5, 1fr) !important;
+                gap: 10px !important;
+                margin-bottom: 20px !important;
+            }
+            .print-overview-card {
+                border: 1px solid #333 !important;
+                padding: 10px !important;
+                page-break-inside: avoid !important;
+            }
+            .print-overview-card h3 {
+                font-size: 11px !important;
+                font-weight: bold !important;
+                margin-bottom: 5px !important;
+            }
+            .print-overview-card p {
+                font-size: 9px !important;
+                margin: 2px 0 !important;
+            }
+            .print-totals-section {
+                margin-top: 20px !important;
+                border-top: 2px solid #1e40af !important;
+                padding-top: 10px !important;
+            }
+            .print-totals-grid {
+                display: grid !important;
+                grid-template-columns: repeat(3, 1fr) !important;
+                gap: 15px !important;
+                margin-top: 10px !important;
+            }
+            .print-total-card {
+                border: 2px solid #1e40af !important;
+                padding: 12px !important;
+                text-align: center !important;
+                background-color: #f0f9ff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .print-total-card .label {
+                font-size: 10px !important;
+                color: #666 !important;
+                margin-bottom: 5px !important;
+            }
+            .print-total-card .value {
+                font-size: 14px !important;
+                font-weight: bold !important;
+                color: #1e40af !important;
+            }
+            .print-notes {
+                margin-top: 20px !important;
+                padding: 10px !important;
+                border: 1px solid #333 !important;
+                page-break-inside: avoid !important;
+            }
+            .print-notes h3 {
+                font-size: 11px !important;
+                font-weight: bold !important;
+                margin-bottom: 5px !important;
+            }
+            .print-notes p {
+                font-size: 9px !important;
+                white-space: pre-wrap !important;
+                margin: 0 !important;
+                color: #000000 !important;
+            }
+            .rounded-lg, .shadow-lg, .overflow-hidden {
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+            * {
+                overflow: visible !important;
+            }
+        }
+        .tabs-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Dados Embutidos (serão salvos automaticamente no arquivo)
+        const EMBEDDED_DATA = {
+            users: {"ADMIN":{"password":"12345","permissions":{"deleteDrivers":true,"deleteTrips":true,"editDrivers":true,"exportData":true,"configureValues":true}}},
+            drivers: [],
+            trips: {},
+            priceConfig: {"heavy10Plus":{"0-25":0,"26-50":0,"51-75":0,"76+":0},"light10Minus":{"0-25":0,"26-50":0,"51-75":0,"76+":0}},
+            darkMode: false
+        };
+
+        // Sistema de Armazenamento - Prioriza localStorage (dados mais recentes)
+        const Storage = {
+            save: (key, data) => {
+                localStorage.setItem(key, JSON.stringify(data));
+            },
+            load: (key, defaultValue = null) => {
+                // Primeiro tenta localStorage (dados mais recentes)
+                const localData = localStorage.getItem(key);
+                if (localData) {
+                    return JSON.parse(localData);
+                }
+                // Se não existir no localStorage, usa dados embutidos
+                if (EMBEDDED_DATA[key] !== undefined && EMBEDDED_DATA[key] !== null) {
+                    // Se dados embutidos não estão vazios, usa eles
+                    const embeddedValue = EMBEDDED_DATA[key];
+                    if (key === 'drivers' && Array.isArray(embeddedValue) && embeddedValue.length > 0) {
+                        return embeddedValue;
+                    }
+                    if (key === 'trips' && typeof embeddedValue === 'object' && Object.keys(embeddedValue).length > 0) {
+                        return embeddedValue;
+                    }
+                    if (key === 'users' && typeof embeddedValue === 'object') {
+                        return embeddedValue;
+                    }
+                    if (key === 'priceConfig' && typeof embeddedValue === 'object') {
+                        return embeddedValue;
+                    }
+                    if (key === 'darkMode') {
+                        return embeddedValue;
+                    }
+                }
+                // Fallback para valor padrão
+                return defaultValue;
+            }
+        };
+
+        // Componente Principal
+        function App() {
+            const [darkMode, setDarkMode] = useState(() => Storage.load('darkMode', false));
+            const [currentUser, setCurrentUser] = useState(() => Storage.load('currentUser', null));
+            const [users, setUsers] = useState(() => Storage.load('users', {
+                ADMIN: {
+                    password: '12345',
+                    permissions: {
+                        deleteDrivers: true,
+                        deleteTrips: true,
+                        editDrivers: true,
+                        exportData: true,
+                        configureValues: true
+                    }
+                }
+            }));
+            const [drivers, setDrivers] = useState(() => Storage.load('drivers', []));
+            const [trips, setTrips] = useState(() => Storage.load('trips', {}));
+            const [priceConfig, setPriceConfig] = useState(() => Storage.load('priceConfig', {
+                heavy10Plus: { '0-25': 0, '26-50': 0, '51-75': 0, '76+': 0 },
+                light10Minus: { '0-25': 0, '26-50': 0, '51-75': 0, '76+': 0 }
+            }));
+            const [selectedDriver, setSelectedDriver] = useState(null);
+            const [monthFilter, setMonthFilter] = useState(() => {
+                const now = new Date();
+                return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            });
+            const [quinzenaFilter, setQuinzenaFilter] = useState('all');
+            const [showConfigModal, setShowConfigModal] = useState(false);
+            const [showUserModal, setShowUserModal] = useState(false);
+            const [showPasswordModal, setShowPasswordModal] = useState(false);
+
+            useEffect(() => Storage.save('darkMode', darkMode), [darkMode]);
+            useEffect(() => Storage.save('currentUser', currentUser), [currentUser]);
+            useEffect(() => Storage.save('users', users), [users]);
+            useEffect(() => Storage.save('drivers', drivers), [drivers]);
+            useEffect(() => Storage.save('trips', trips), [trips]);
+            useEffect(() => Storage.save('priceConfig', priceConfig), [priceConfig]);
+
+            const hasPermission = (permission) => {
+                if (!currentUser || !users[currentUser]) return false;
+                return users[currentUser].permissions[permission] === true;
+            };
+
+            const saveToHTML = () => {
+                // Captura o HTML atual
+                const htmlContent = document.documentElement.outerHTML;
+                
+                // Cria o objeto de dados para embutir
+                const dataToEmbed = {
+                    users,
+                    drivers,
+                    trips,
+                    priceConfig,
+                    darkMode
+                };
+                
+                // Substitui os dados embutidos no HTML
+                const dataString = JSON.stringify(dataToEmbed, null, 12);
+                const newHTML = htmlContent.replace(
+                    /const EMBEDDED_DATA = \{[\s\S]*?\};/,
+                    `const EMBEDDED_DATA = ${dataString};`
+                );
+                
+                // Cria o arquivo para download
+                const blob = new Blob([newHTML], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `sistema-viagens-${new Date().toISOString().split('T')[0]}.html`;
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                alert('✅ Arquivo HTML salvo com todos os dados embutidos!\n\nAgora você pode copiar este arquivo para qualquer lugar e todos os dados irão junto!');
+            };
+
+            const calculatePrice = (weight, km) => {
+                const weightNum = parseFloat(weight) || 0;
+                const kmNum = parseFloat(km) || 0;
+                
+                const category = weightNum >= 10 ? 'heavy10Plus' : 'light10Minus';
+                let range = '0-25';
+                if (kmNum >= 76) range = '76+';
+                else if (kmNum >= 51) range = '51-75';
+                else if (kmNum >= 26) range = '26-50';
+                
+                return priceConfig[category][range] || 0;
+            };
+
+            const filterTripsByQuinzena = (tripsList) => {
+                let filtered = tripsList;
+                
+                // Filtro de mês
+                if (monthFilter) {
+                    filtered = filtered.filter(trip => {
+                        const tripDate = new Date(trip.date + 'T00:00:00');
+                        const tripYearMonth = `${tripDate.getFullYear()}-${String(tripDate.getMonth() + 1).padStart(2, '0')}`;
+                        return tripYearMonth === monthFilter;
+                    });
+                }
+                
+                // Filtro de quinzena
+                if (quinzenaFilter !== 'all') {
+                    filtered = filtered.filter(trip => {
+                        const day = new Date(trip.date + 'T00:00:00').getDate();
+                        if (quinzenaFilter === '1st') return day >= 1 && day <= 15;
+                        if (quinzenaFilter === '2nd') return day >= 16 && day <= 31;
+                        return true;
+                    });
+                }
+                
+                return filtered;
+            };
+
+            const calculateDriverTotals = (driverId) => {
+                const driverTrips = trips[driverId] || [];
+                const filtered = filterTripsByQuinzena(driverTrips);
+                
+                return {
+                    trips: filtered.length,
+                    km: filtered.reduce((sum, t) => sum + (parseFloat(t.km) || 0), 0),
+                    value: filtered.reduce((sum, t) => sum + (parseFloat(t.value) || 0), 0)
+                };
+            };
+
+            const calculateGlobalTotals = () => {
+                let totalTrips = 0, totalKm = 0, totalValue = 0;
+                
+                drivers.forEach(driver => {
+                    const totals = calculateDriverTotals(driver.id);
+                    totalTrips += totals.trips;
+                    totalKm += totals.km;
+                    totalValue += totals.value;
+                });
+                
+                return { trips: totalTrips, km: totalKm, value: totalValue };
+            };
+
+            if (!currentUser) {
+                return <LoginScreen users={users} setCurrentUser={setCurrentUser} darkMode={darkMode} />;
+            }
+
+            return (
+                <div className={darkMode ? 'dark' : ''}>
+                    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
+                        {/* Header */}
+                        <header className="bg-white dark:bg-gray-800 shadow-lg no-print">
+                            <div className="container mx-auto px-4 py-4">
+                                <div className="flex justify-between items-center">
+                                    <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                                        🚚 Sistema de Registro de Viagens
+                                    </h1>
+                                    <div className="flex gap-2">
+                                        <button onClick={() => setShowPasswordModal(true)} className="px-3 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600">
+                                            🔑 Senha
+                                        </button>
+                                        {currentUser === 'ADMIN' && (
+                                            <button onClick={() => setShowUserModal(true)} className="px-3 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                                                👥 Usuários
+                                            </button>
+                                        )}
+                                        {hasPermission('configureValues') && (
+                                            <button onClick={() => setShowConfigModal(true)} className="px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                                                ⚙️ Configurar Valores
+                                            </button>
+                                        )}
+                                        <button onClick={() => setDarkMode(!darkMode)} className="px-3 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                                            {darkMode ? '☀️' : '🌙'}
+                                        </button>
+                                        <button onClick={() => setCurrentUser(null)} className="px-3 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">
+                                            Sair ({currentUser})
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </header>
+
+                        {/* Main Content */}
+                        <main className="container mx-auto px-4 py-6">
+                            {!selectedDriver ? (
+                                <OverviewScreen 
+                                    drivers={drivers}
+                                    setDrivers={setDrivers}
+                                    calculateDriverTotals={calculateDriverTotals}
+                                    calculateGlobalTotals={calculateGlobalTotals}
+                                    setSelectedDriver={setSelectedDriver}
+                                    hasPermission={hasPermission}
+                                    monthFilter={monthFilter}
+                                    setMonthFilter={setMonthFilter}
+                                    quinzenaFilter={quinzenaFilter}
+                                    setQuinzenaFilter={setQuinzenaFilter}
+                                    darkMode={darkMode}
+                                    users={users}
+                                    setUsers={setUsers}
+                                    trips={trips}
+                                    setTrips={setTrips}
+                                    priceConfig={priceConfig}
+                                    setPriceConfig={setPriceConfig}
+                                    saveToHTML={saveToHTML}
+                                    filterTripsByQuinzena={filterTripsByQuinzena}
+                                />
+                            ) : (
+                                <DriverDetailScreen
+                                    driver={drivers.find(d => d.id === selectedDriver)}
+                                    drivers={drivers}
+                                    setDrivers={setDrivers}
+                                    trips={trips[selectedDriver] || []}
+                                    setTrips={(newTrips) => setTrips({...trips, [selectedDriver]: newTrips})}
+                                    calculatePrice={calculatePrice}
+                                    onBack={() => setSelectedDriver(null)}
+                                    hasPermission={hasPermission}
+                                    monthFilter={monthFilter}
+                                    setMonthFilter={setMonthFilter}
+                                    quinzenaFilter={quinzenaFilter}
+                                    setQuinzenaFilter={setQuinzenaFilter}
+                                    filterTripsByQuinzena={filterTripsByQuinzena}
+                                    darkMode={darkMode}
+                                />
+                            )}
+                        </main>
+
+                        {/* Modals */}
+                        {showConfigModal && (
+                            <ConfigModal
+                                priceConfig={priceConfig}
+                                setPriceConfig={setPriceConfig}
+                                onClose={() => setShowConfigModal(false)}
+                                darkMode={darkMode}
+                            />
+                        )}
+
+                        {showUserModal && (
+                            <UserManagementModal
+                                users={users}
+                                setUsers={setUsers}
+                                onClose={() => setShowUserModal(false)}
+                                darkMode={darkMode}
+                            />
+                        )}
+
+                        {showPasswordModal && (
+                            <PasswordChangeModal
+                                currentUser={currentUser}
+                                users={users}
+                                setUsers={setUsers}
+                                onClose={() => setShowPasswordModal(false)}
+                                darkMode={darkMode}
+                            />
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // Tela de Login
+        function LoginScreen({ users, setCurrentUser, darkMode }) {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState('');
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (users[username] && users[username].password === password) {
+                    setCurrentUser(username);
+                    setError('');
+                } else {
+                    setError('Usuário ou senha incorretos');
+                }
+            };
+
+            return (
+                <div className={`min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-500 to-indigo-600 ${darkMode ? 'dark' : ''}`}>
+                    <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl w-96">
+                        <h2 className="text-3xl font-bold text-center mb-6 bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                            🚚 Sistema de Viagens
+                        </h2>
+                        <form onSubmit={handleLogin} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium mb-2 dark:text-white">Usuário</label>
+                                <input
+                                    type="text"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium mb-2 dark:text-white">Senha</label>
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                    required
+                                />
+                            </div>
+                            {error && <p className="text-red-500 text-sm">{error}</p>}
+                            <button type="submit" className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 font-medium">
+                                Entrar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // Modal de Adicionar Motorista
+        function AddDriverModal({ onClose, onAdd, darkMode }) {
+            const [name, setName] = useState('');
+            const [plate, setPlate] = useState('');
+            const [error, setError] = useState('');
+
+            const formatPlate = (value) => {
+                // Remove tudo que não é letra ou número
+                let cleaned = value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+                
+                // Limita a 7 caracteres
+                cleaned = cleaned.slice(0, 7);
+                
+                // Adiciona o hífen automaticamente após 3 caracteres
+                if (cleaned.length > 3) {
+                    return cleaned.slice(0, 3) + '-' + cleaned.slice(3);
+                }
+                return cleaned;
+            };
+
+            const handlePlateChange = (e) => {
+                const formatted = formatPlate(e.target.value);
+                setPlate(formatted);
+                setError('');
+            };
+
+            const validatePlate = (plate) => {
+                // Padrão: ABC-1234 ou ABC-1D23 (Mercosul)
+                const pattern = /^[A-Z]{3}-[0-9]{1}[A-Z0-9]{1}[0-9]{2}$/;
+                return pattern.test(plate);
+            };
+
+            const handleSubmit = () => {
+                if (!name.trim()) {
+                    setError('Nome do motorista é obrigatório');
+                    return;
+                }
+                if (!validatePlate(plate)) {
+                    setError('Placa inválida. Use o formato: ABC-1234 ou ABC-1D23');
+                    return;
+                }
+                
+                onAdd(name.trim(), plate);
+                onClose();
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-6 w-[500px]">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-white">🚚 Adicionar Motorista</h2>
+                        
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium mb-2 dark:text-white">Nome do Motorista *</label>
+                                <input
+                                    type="text"
+                                    value={name}
+                                    onChange={(e) => { setName(e.target.value); setError(''); }}
+                                    placeholder="Digite o nome completo"
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-blue-500"
+                                    autoFocus
+                                />
+                            </div>
+                            
+                            <div>
+                                <label className="block text-sm font-medium mb-2 dark:text-white">Placa do Veículo *</label>
+                                <input
+                                    type="text"
+                                    value={plate}
+                                    onChange={handlePlateChange}
+                                    placeholder="ABC-1234"
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-blue-500 font-mono text-lg"
+                                    maxLength="8"
+                                />
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                    Formato: ABC-1234 ou ABC-1D23 (Mercosul)
+                                </p>
+                            </div>
+
+                            {error && (
+                                <div className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-200 px-4 py-2 rounded-lg text-sm">
+                                    {error}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex gap-2 mt-6">
+                            <button 
+                                onClick={handleSubmit} 
+                                className="flex-1 bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 font-medium"
+                            >
+                                Adicionar
+                            </button>
+                            <button 
+                                onClick={onClose} 
+                                className="flex-1 bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600"
+                            >
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Tela de Visão Geral
+        function OverviewScreen({ drivers, setDrivers, calculateDriverTotals, calculateGlobalTotals, setSelectedDriver, hasPermission, monthFilter, setMonthFilter, quinzenaFilter, setQuinzenaFilter, darkMode, users, setUsers, trips, setTrips, priceConfig, setPriceConfig, saveToHTML, filterTripsByQuinzena }) {
+            const [showAddDriverModal, setShowAddDriverModal] = useState(false);
+
+            const addDriver = (name, plate) => {
+                const newDriver = {
+                    id: Date.now().toString(),
+                    name: name,
+                    plate: plate
+                };
+                setDrivers([...drivers, newDriver]);
+            };
+
+            const deleteDriver = (id) => {
+                if (hasPermission('deleteDrivers') && confirm('Deseja realmente excluir este motorista?')) {
+                    setDrivers(drivers.filter(d => d.id !== id));
+                }
+            };
+
+            const exportData = () => {
+                const data = {
+                    users,
+                    drivers,
+                    trips,
+                    priceConfig,
+                    exportDate: new Date().toISOString()
+                };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `backup-viagens-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+            };
+
+            const importData = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            if (confirm('Deseja realmente importar estes dados? Os dados atuais serão substituídos.')) {
+                                if (data.users) setUsers(data.users);
+                                if (data.drivers) setDrivers(data.drivers);
+                                if (data.trips) setTrips(data.trips);
+                                if (data.priceConfig) setPriceConfig(data.priceConfig);
+                                alert('Dados importados com sucesso!');
+                            }
+                        } catch (error) {
+                            alert('Erro ao importar dados. Verifique o arquivo.');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+
+            const printAllDrivers = () => {
+                // Cria uma div oculta para impressão
+                const printDiv = document.createElement('div');
+                printDiv.style.display = 'none';
+                printDiv.className = 'print-all-drivers';
+                
+                // Formata o mês para exibição
+                const monthName = new Date(monthFilter + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+                const quinzenaText = quinzenaFilter === 'all' ? 'Todas' : quinzenaFilter === '1st' ? '1ª (1-15)' : '2ª (16-31)';
+                
+                // Cria conteúdo para impressão com todos os motoristas
+                let printContent = '';
+                
+                drivers.forEach((driver, index) => {
+                    const driverTrips = trips[driver.id] || [];
+                    const filteredTrips = filterTripsByQuinzena(driverTrips);
+                    
+                    const totals = {
+                        trips: filteredTrips.length,
+                        weight: filteredTrips.reduce((sum, t) => sum + (parseFloat(t.weight) || 0), 0),
+                        km: filteredTrips.reduce((sum, t) => sum + (parseFloat(t.km) || 0), 0),
+                        value: filteredTrips.reduce((sum, t) => sum + (parseFloat(t.value) || 0), 0)
+                    };
+
+                    // Adiciona quebra de página entre motoristas
+                    if (index > 0) {
+                        printContent += '<div style="page-break-before: always;"></div>';
+                    }
+                    
+                    printContent += `
+                        <div class="print-header">
+                            <h1>Registro de Viagens - ${driver.name}</h1>
+                            <p>Placa: ${driver.plate} | Total de Viagens: ${totals.trips} | Mês: ${monthName} | Quinzena: ${quinzenaText}</p>
+                        </div>
+                        
+                        <table style="table-layout: fixed; width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                            <thead style="background-color: #f3f4f6;">
+                                <tr>
+                                    <th style="width: 80px; padding: 8px; text-align: left; font-size: 10px; font-weight: bold; border: 1px solid #ddd;">Data</th>
+                                    <th style="width: 650px; padding: 8px; text-align: left; font-size: 10px; font-weight: bold; border: 1px solid #ddd;">Cliente</th>
+                                    <th style="width: 70px; padding: 8px; text-align: left; font-size: 10px; font-weight: bold; border: 1px solid #ddd;">Peso (t)</th>
+                                    <th style="width: 60px; padding: 8px; text-align: left; font-size: 10px; font-weight: bold; border: 1px solid #ddd;">KM</th>
+                                    <th style="width: 100px; padding: 8px; text-align: left; font-size: 10px; font-weight: bold; border: 1px solid #ddd;">Romaneio</th>
+                                    <th style="width: 100px; padding: 8px; text-align: left; font-size: 10px; font-weight: bold; border: 1px solid #ddd;">Valor (R$)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                    `;
+
+                    filteredTrips.forEach((trip, tripIndex) => {
+                        const bgColor = tripIndex % 2 === 0 ? '#ffffff' : '#f9fafb';
+                        const dateObj = new Date(trip.date + 'T00:00:00');
+                        const formattedDate = dateObj.toLocaleDateString('pt-BR');
+                        
+                        printContent += `
+                            <tr style="background-color: ${bgColor};">
+                                <td style="padding: 4px; font-size: 9px; color: #000000; border: 1px solid #ddd;">${formattedDate}</td>
+                                <td style="padding: 4px; font-size: 9px; color: #000000; white-space: pre-wrap; border: 1px solid #ddd;">${trip.client || ''}</td>
+                                <td style="padding: 4px; font-size: 9px; color: #000000; border: 1px solid #ddd;">${trip.weight || ''}</td>
+                                <td style="padding: 4px; font-size: 9px; color: #000000; border: 1px solid #ddd;">${trip.km || ''}</td>
+                                <td style="padding: 4px; font-size: 9px; color: #000000; border: 1px solid #ddd;">${trip.romaneio || ''}</td>
+                                <td style="padding: 4px; font-size: 8px; color: #000000; border: 1px solid #ddd;">${parseFloat(trip.value || 0).toFixed(2)}</td>
+                            </tr>
+                        `;
+                    });
+
+                    printContent += `
+                                <tr style="font-size: 12px; font-weight: bold; color: #1e40af; border-top: 2px solid #1e40af; border-bottom: 2px solid #1e40af; background-color: #f0f9ff;">
+                                    <td colspan="2" style="padding: 8px; font-weight: bold; border: 1px solid #1e40af;">TOTAIS</td>
+                                    <td style="padding: 8px; font-weight: bold; border: 1px solid #1e40af;">${totals.weight.toFixed(2)}</td>
+                                    <td style="padding: 8px; font-weight: bold; border: 1px solid #1e40af;">${totals.km.toFixed(0)}</td>
+                                    <td style="padding: 8px; font-weight: bold; border: 1px solid #1e40af;">-</td>
+                                    <td style="padding: 8px; font-weight: bold; border: 1px solid #1e40af;">R$ ${totals.value.toFixed(2)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    `;
+
+                    // Adiciona observações se existirem
+                    if (driver.notes && driver.notes.trim()) {
+                        printContent += `
+                            <div class="print-notes" style="margin-top: 20px; padding: 10px; border: 1px solid #333; page-break-inside: avoid;">
+                                <h3 style="font-size: 11px; font-weight: bold; margin-bottom: 5px;">Observações:</h3>
+                                <p style="font-size: 9px; white-space: pre-wrap; margin: 0; color: #000000;">${driver.notes}</p>
+                            </div>
+                        `;
+                    }
+                });
+
+                printDiv.innerHTML = printContent;
+                document.body.appendChild(printDiv);
+                
+                // Oculta o conteúdo principal
+                const mainContent = document.querySelector('.min-h-screen');
+                const originalDisplay = mainContent.style.display;
+                mainContent.style.display = 'none';
+                printDiv.style.display = 'block';
+                
+                // Imprime
+                window.print();
+                
+                // Restaura tudo
+                setTimeout(() => {
+                    mainContent.style.display = originalDisplay;
+                    document.body.removeChild(printDiv);
+                }, 100);
+            };
+
+            const globalTotals = calculateGlobalTotals();
+
+            return (
+                <div className="space-y-6">
+                    {/* Filtro e Ações */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 no-print">
+                        <div className="flex justify-between items-center gap-4">
+                            <div className="flex gap-3 items-center">
+                                <div className="flex gap-2 items-center">
+                                    <label className="font-medium dark:text-white">Mês:</label>
+                                    <input
+                                        type="month"
+                                        value={monthFilter}
+                                        onChange={(e) => setMonthFilter(e.target.value)}
+                                        className="px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                    />
+                                </div>
+                                <div className="flex gap-2 items-center">
+                                    <label className="font-medium dark:text-white">Quinzena:</label>
+                                    <select 
+                                        value={quinzenaFilter} 
+                                        onChange={(e) => setQuinzenaFilter(e.target.value)}
+                                        className="px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                    >
+                                        <option value="all">Todas</option>
+                                        <option value="1st">1ª Quinzena (1-15)</option>
+                                        <option value="2nd">2ª Quinzena (16-31)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={() => window.print()} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                                    🖨️ Imprimir Resumo
+                                </button>
+                                <button onClick={printAllDrivers} className="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 font-medium">
+                                    🖨️ Imprimir Todos Motoristas
+                                </button>
+                                {hasPermission('exportData') && (
+                                    <>
+                                        <button onClick={saveToHTML} className="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 font-medium">
+                                            💾 Salvar no Arquivo
+                                        </button>
+                                        <button onClick={exportData} className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                                            📊 Exportar JSON
+                                        </button>
+                                        <label className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer">
+                                            📁 Importar
+                                            <input type="file" accept=".json" onChange={importData} className="hidden" />
+                                        </label>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Adicionar Motorista */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 no-print">
+                        <div className="flex justify-between items-center">
+                            <h2 className="text-xl font-bold dark:text-white">Motoristas Cadastrados</h2>
+                            <button 
+                                onClick={() => setShowAddDriverModal(true)} 
+                                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-lg hover:from-blue-600 hover:to-indigo-700 font-medium shadow-lg flex items-center gap-2"
+                            >
+                                <span className="text-xl">+</span> Adicionar Motorista
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Modal de Adicionar Motorista */}
+                    {showAddDriverModal && (
+                        <AddDriverModal
+                            onClose={() => setShowAddDriverModal(false)}
+                            onAdd={addDriver}
+                            darkMode={darkMode}
+                        />
+                    )}
+
+                    {/* Cabeçalho da Impressão - Resumo */}
+                    <div className="hidden print:block mb-4">
+                        <h1 className="text-xl font-bold text-center mb-2">Resumo Geral de Viagens</h1>
+                        <p className="text-center text-sm">
+                            Mês: {new Date(monthFilter + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })} | Quinzena: {quinzenaFilter === 'all' ? 'Todas' : quinzenaFilter === '1st' ? '1ª (1-15)' : '2ª (16-31)'}
+                        </p>
+                    </div>
+
+                    {/* Resumo Geral */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 print-container">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-white no-print">Resumo Geral</h2>
+                        
+                        {/* Cards de Motoristas */}
+                        <div className="grid grid-cols-5 gap-4 mb-6 print-overview-grid">
+                            {drivers.map(driver => {
+                                const totals = calculateDriverTotals(driver.id);
+                                return (
+                                    <div 
+                                        key={driver.id}
+                                        className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-600 rounded-lg p-4 cursor-pointer hover:shadow-lg transition print-overview-card"
+                                        onClick={() => setSelectedDriver(driver.id)}
+                                    >
+                                        <div className="flex justify-between items-start mb-2">
+                                            <h3 className="font-bold text-sm dark:text-white">{driver.name}</h3>
+                                            {hasPermission('deleteDrivers') && (
+                                                <button 
+                                                    onClick={(e) => { e.stopPropagation(); deleteDriver(driver.id); }}
+                                                    className="text-red-500 hover:text-red-700 no-print"
+                                                >
+                                                    ❌
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-gray-600 dark:text-gray-300 mb-3">{driver.plate}</p>
+                                        <div className="space-y-1 text-sm">
+                                            <p className="dark:text-gray-200"><strong>Viagens:</strong> {totals.trips}</p>
+                                            <p className="dark:text-gray-200"><strong>KM:</strong> {totals.km.toFixed(0)}</p>
+                                            <p className="text-green-600 dark:text-green-400"><strong>Valor:</strong> R$ {totals.value.toFixed(2)}</p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Totais Gerais */}
+                        <div className="border-t-2 border-blue-600 pt-4 print-totals-section">
+                            <h3 className="text-xl font-bold mb-3 dark:text-white">Totais Gerais</h3>
+                            <div className="grid grid-cols-3 gap-4 print-totals-grid">
+                                <div className="bg-blue-100 dark:bg-blue-900 rounded-lg p-4 print-total-card">
+                                    <p className="text-sm text-gray-600 dark:text-gray-300 label">Total de Viagens</p>
+                                    <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 value">{globalTotals.trips}</p>
+                                </div>
+                                <div className="bg-indigo-100 dark:bg-indigo-900 rounded-lg p-4 print-total-card">
+                                    <p className="text-sm text-gray-600 dark:text-gray-300 label">Total KM</p>
+                                    <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 value">{globalTotals.km.toFixed(0)}</p>
+                                </div>
+                                <div className="bg-green-100 dark:bg-green-900 rounded-lg p-4 print-total-card">
+                                    <p className="text-sm text-gray-600 dark:text-gray-300 label">Valor Total</p>
+                                    <p className="text-2xl font-bold text-green-600 dark:text-green-400 value">R$ {globalTotals.value.toFixed(2)}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Tela de Detalhes do Motorista
+        function DriverDetailScreen({ driver, drivers, setDrivers, trips, setTrips, calculatePrice, onBack, hasPermission, monthFilter, setMonthFilter, quinzenaFilter, setQuinzenaFilter, filterTripsByQuinzena, darkMode }) {
+            const [editingName, setEditingName] = useState(driver.name);
+            const [editingPlate, setEditingPlate] = useState(driver.plate);
+
+            const addTrip = () => {
+                // Usa o mês filtrado ou data atual
+                let tripDate = new Date().toISOString().split('T')[0];
+                if (monthFilter) {
+                    // Cria data no mês filtrado, primeiro dia ou dia atual se for o mês atual
+                    const [year, month] = monthFilter.split('-');
+                    const now = new Date();
+                    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                    
+                    if (monthFilter === currentMonth) {
+                        // Mês atual, usa data de hoje
+                        tripDate = now.toISOString().split('T')[0];
+                    } else {
+                        // Outro mês, usa dia 1
+                        tripDate = `${year}-${month}-01`;
+                    }
+                }
+                
+                const newTrip = {
+                    id: Date.now().toString(),
+                    date: tripDate,
+                    client: '',
+                    weight: '',
+                    km: '',
+                    romaneio: '',
+                    value: 0
+                };
+                setTrips([...trips, newTrip]);
+            };
+
+            const updateTrip = (id, field, value) => {
+                const updated = trips.map(trip => {
+                    if (trip.id === id) {
+                        const newTrip = { ...trip, [field]: value };
+                        if (field === 'weight' || field === 'km') {
+                            newTrip.value = calculatePrice(
+                                field === 'weight' ? value : newTrip.weight,
+                                field === 'km' ? value : newTrip.km
+                            );
+                        }
+                        return newTrip;
+                    }
+                    return trip;
+                });
+                setTrips(updated);
+            };
+
+            const deleteTrip = (id) => {
+                if (hasPermission('deleteTrips') && confirm('Deseja realmente excluir esta viagem?')) {
+                    setTrips(trips.filter(t => t.id !== id));
+                }
+            };
+
+            const saveDriver = () => {
+                if (hasPermission('editDrivers')) {
+                    const updated = drivers.map(d => 
+                        d.id === driver.id ? { ...d, name: editingName, plate: editingPlate } : d
+                    );
+                    setDrivers(updated);
+                }
+            };
+
+            const filteredTrips = filterTripsByQuinzena(trips);
+            const totals = {
+                trips: filteredTrips.length,
+                weight: filteredTrips.reduce((sum, t) => sum + (parseFloat(t.weight) || 0), 0),
+                km: filteredTrips.reduce((sum, t) => sum + (parseFloat(t.km) || 0), 0),
+                value: filteredTrips.reduce((sum, t) => sum + (parseFloat(t.value) || 0), 0)
+            };
+
+            return (
+                <div className="space-y-4">
+                    {/* Header do Motorista */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 no-print">
+                        <div className="flex justify-between items-center">
+                            <div className="flex gap-4 items-center">
+                                <button onClick={onBack} className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                                    ← Voltar
+                                </button>
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        value={editingName}
+                                        onChange={(e) => setEditingName(e.target.value)}
+                                        className="px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        disabled={!hasPermission('editDrivers')}
+                                    />
+                                    <input
+                                        type="text"
+                                        value={editingPlate}
+                                        onChange={(e) => setEditingPlate(e.target.value)}
+                                        className="w-32 px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        disabled={!hasPermission('editDrivers')}
+                                    />
+                                    {hasPermission('editDrivers') && (
+                                        <button onClick={saveDriver} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                                            Salvar
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex gap-2 items-center">
+                                <label className="font-medium dark:text-white">Mês:</label>
+                                <input
+                                    type="month"
+                                    value={monthFilter}
+                                    onChange={(e) => setMonthFilter(e.target.value)}
+                                    className="px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                                <label className="font-medium dark:text-white">Quinzena:</label>
+                                <select 
+                                    value={quinzenaFilter} 
+                                    onChange={(e) => setQuinzenaFilter(e.target.value)}
+                                    className="px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                >
+                                    <option value="all">Todas</option>
+                                    <option value="1st">1ª Quinzena (1-15)</option>
+                                    <option value="2nd">2ª Quinzena (16-31)</option>
+                                </select>
+                                <button onClick={addTrip} className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                                    + Nova Viagem
+                                </button>
+                                <button onClick={() => window.print()} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                                    🖨️ Imprimir
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Cabeçalho da Impressão */}
+                    <div className="hidden print:block print-header">
+                        <h1>Registro de Viagens - {driver.name}</h1>
+                        <p>Placa: {driver.plate} | Total de Viagens: {totals.trips} | Mês: {new Date(monthFilter + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })} | Quinzena: {quinzenaFilter === 'all' ? 'Todas' : quinzenaFilter === '1st' ? '1ª (1-15)' : '2ª (16-31)'}</p>
+                    </div>
+
+                    {/* Observações para Impressão */}
+                    {driver.notes && (
+                        <div className="hidden print:block print-notes" style={{position: 'fixed', bottom: '10px', left: '10px', right: '10px'}}>
+                            <h3>Observações:</h3>
+                            <p>{driver.notes}</p>
+                        </div>
+                    )}
+
+                    {/* Tabela de Viagens */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden print-container">
+                        <table className="w-full" style={{tableLayout: 'fixed'}}>
+                            <thead className="bg-gray-100 dark:bg-gray-700">
+                                <tr>
+                                    <th className="px-2 py-2 text-left text-xs font-semibold dark:text-white" style={{width: '80px'}}>Data</th>
+                                    <th className="px-2 py-2 text-left text-xs font-semibold dark:text-white" style={{width: '650px'}}>Cliente</th>
+                                    <th className="px-2 py-2 text-left text-xs font-semibold dark:text-white" style={{width: '70px'}}>Peso (t)</th>
+                                    <th className="px-2 py-2 text-left text-xs font-semibold dark:text-white" style={{width: '60px'}}>KM</th>
+                                    <th className="px-2 py-2 text-left text-xs font-semibold dark:text-white" style={{width: '100px'}}>Romaneio</th>
+                                    <th className="px-2 py-2 text-left text-xs font-semibold dark:text-white" style={{width: '100px'}}>Valor (R$)</th>
+                                    <th className="px-2 py-2 text-center text-xs font-semibold dark:text-white no-print" style={{width: '60px'}}>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredTrips.map((trip, index) => (
+                                    <tr key={trip.id} className={index % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-750'}>
+                                        <td className="px-2 py-1">
+                                            <input
+                                                type="date"
+                                                value={trip.date}
+                                                onChange={(e) => updateTrip(trip.id, 'date', e.target.value)}
+                                                className="w-full px-1 py-1 text-xs border border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-1">
+                                            <textarea
+                                                value={trip.client}
+                                                onChange={(e) => updateTrip(trip.id, 'client', e.target.value)}
+                                                className="w-full px-1 py-1 text-xs border border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                                rows="2"
+                                                style={{width: '650px', resize: 'none'}}
+                                            />
+                                        </td>
+                                        <td className="px-2 py-1">
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                value={trip.weight}
+                                                onChange={(e) => updateTrip(trip.id, 'weight', e.target.value)}
+                                                className="w-full px-1 py-1 text-xs border border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-1">
+                                            <input
+                                                type="number"
+                                                step="0.1"
+                                                value={trip.km}
+                                                onChange={(e) => updateTrip(trip.id, 'km', e.target.value)}
+                                                className="w-full px-1 py-1 text-xs border border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-1">
+                                            <input
+                                                type="text"
+                                                value={trip.romaneio}
+                                                onChange={(e) => updateTrip(trip.id, 'romaneio', e.target.value)}
+                                                className="w-full px-1 py-1 text-xs border border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-1">
+                                            <span className="valor-cell text-green-600 dark:text-green-400 font-semibold">
+                                                {trip.value.toFixed(2)}
+                                            </span>
+                                        </td>
+                                        <td className="px-2 py-1 text-center no-print">
+                                            {hasPermission('deleteTrips') && (
+                                                <button 
+                                                    onClick={() => deleteTrip(trip.id)}
+                                                    className="text-red-500 hover:text-red-700"
+                                                >
+                                                    ❌
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {/* Linha de Totais */}
+                                <tr className="totais-row">
+                                    <td className="px-2 py-2 font-bold" colSpan="2">TOTAIS</td>
+                                    <td className="px-2 py-2 font-bold">{totals.weight.toFixed(2)}</td>
+                                    <td className="px-2 py-2 font-bold">{totals.km.toFixed(0)}</td>
+                                    <td className="px-2 py-2 font-bold">-</td>
+                                    <td className="px-2 py-2 font-bold">R$ {totals.value.toFixed(2)}</td>
+                                    <td className="no-print"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Área de Observações para Impressão */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 mt-4 no-print">
+                        <label className="block text-sm font-medium mb-2 dark:text-white">Observações (aparecerá na impressão)</label>
+                        <textarea
+                            value={driver.notes || ''}
+                            onChange={(e) => {
+                                const updated = drivers.map(d => 
+                                    d.id === driver.id ? { ...d, notes: e.target.value } : d
+                                );
+                                setDrivers(updated);
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                            rows="3"
+                            placeholder="Digite observações que aparecerão no final do relatório impresso..."
+                        />
+                    </div>
+                </div>
+            );
+        }
+
+        // Modal de Configuração de Valores
+        function ConfigModal({ priceConfig, setPriceConfig, onClose, darkMode }) {
+            const [config, setConfig] = useState(priceConfig);
+
+            const updateValue = (category, range, value) => {
+                setConfig({
+                    ...config,
+                    [category]: { ...config[category], [range]: parseFloat(value) || 0 }
+                });
+            };
+
+            const saveConfig = () => {
+                setPriceConfig(config);
+                onClose();
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-6 w-[600px] max-h-[90vh] overflow-y-auto">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-white">⚙️ Configurar Valores por KM</h2>
+                        
+                        <div className="space-y-6">
+                            {/* Viagens ≥ 10 ton */}
+                            <div>
+                                <h3 className="font-bold text-lg mb-3 text-blue-600 dark:text-blue-400">Viagens ≥ 10 toneladas</h3>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">Até 25 km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.heavy10Plus['0-25']}
+                                            onChange={(e) => updateValue('heavy10Plus', '0-25', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">26-50 km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.heavy10Plus['26-50']}
+                                            onChange={(e) => updateValue('heavy10Plus', '26-50', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">51-75 km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.heavy10Plus['51-75']}
+                                            onChange={(e) => updateValue('heavy10Plus', '51-75', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">76+ km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.heavy10Plus['76+']}
+                                            onChange={(e) => updateValue('heavy10Plus', '76+', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Viagens < 10 ton */}
+                            <div>
+                                <h3 className="font-bold text-lg mb-3 text-indigo-600 dark:text-indigo-400">Viagens &lt; 10 toneladas</h3>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">Até 25 km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.light10Minus['0-25']}
+                                            onChange={(e) => updateValue('light10Minus', '0-25', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">26-50 km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.light10Minus['26-50']}
+                                            onChange={(e) => updateValue('light10Minus', '26-50', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">51-75 km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.light10Minus['51-75']}
+                                            onChange={(e) => updateValue('light10Minus', '51-75', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm mb-1 dark:text-white">76+ km</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={config.light10Minus['76+']}
+                                            onChange={(e) => updateValue('light10Minus', '76+', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2 mt-6">
+                            <button onClick={saveConfig} className="flex-1 bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">
+                                Salvar
+                            </button>
+                            <button onClick={onClose} className="flex-1 bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Modal de Gerenciamento de Usuários
+        function UserManagementModal({ users, setUsers, onClose, darkMode }) {
+            const [newUsername, setNewUsername] = useState('');
+            const [newPassword, setNewPassword] = useState('');
+
+            const addUser = () => {
+                if (newUsername.trim() && newPassword.trim() && !users[newUsername]) {
+                    setUsers({
+                        ...users,
+                        [newUsername]: {
+                            password: newPassword,
+                            permissions: {
+                                deleteDrivers: false,
+                                deleteTrips: false,
+                                editDrivers: false,
+                                exportData: false,
+                                configureValues: false
+                            }
+                        }
+                    });
+                    setNewUsername('');
+                    setNewPassword('');
+                }
+            };
+
+            const deleteUser = (username) => {
+                if (username !== 'ADMIN' && confirm(`Deseja realmente excluir o usuário ${username}?`)) {
+                    const newUsers = { ...users };
+                    delete newUsers[username];
+                    setUsers(newUsers);
+                }
+            };
+
+            const togglePermission = (username, permission) => {
+                setUsers({
+                    ...users,
+                    [username]: {
+                        ...users[username],
+                        permissions: {
+                            ...users[username].permissions,
+                            [permission]: !users[username].permissions[permission]
+                        }
+                    }
+                });
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-6 w-[800px] max-h-[90vh] overflow-y-auto">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-white">👥 Gerenciar Usuários</h2>
+                        
+                        {/* Adicionar Usuário */}
+                        <div className="mb-6 p-4 bg-blue-50 dark:bg-gray-700 rounded-lg">
+                            <h3 className="font-bold mb-2 dark:text-white">Adicionar Novo Usuário</h3>
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="Nome de usuário"
+                                    value={newUsername}
+                                    onChange={(e) => setNewUsername(e.target.value)}
+                                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                />
+                                <input
+                                    type="password"
+                                    placeholder="Senha"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                />
+                                <button onClick={addUser} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                                    Adicionar
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Lista de Usuários */}
+                        <div className="space-y-3">
+                            {Object.keys(users).map(username => (
+                                <div key={username} className="border border-gray-300 dark:border-gray-600 rounded-lg p-4">
+                                    <div className="flex justify-between items-center mb-3">
+                                        <h4 className="font-bold text-lg dark:text-white">{username}</h4>
+                                        {username !== 'ADMIN' && (
+                                            <button 
+                                                onClick={() => deleteUser(username)}
+                                                className="text-red-500 hover:text-red-700"
+                                            >
+                                                ❌ Excluir
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        {Object.keys(users[username].permissions).map(perm => (
+                                            <label key={perm} className="flex items-center gap-2 text-sm dark:text-white">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={users[username].permissions[perm]}
+                                                    onChange={() => togglePermission(username, perm)}
+                                                    disabled={username === 'ADMIN'}
+                                                    className="w-4 h-4"
+                                                />
+                                                {perm === 'deleteDrivers' && 'Excluir Motoristas'}
+                                                {perm === 'deleteTrips' && 'Excluir Viagens'}
+                                                {perm === 'editDrivers' && 'Editar Motoristas'}
+                                                {perm === 'exportData' && 'Exportar Dados'}
+                                                {perm === 'configureValues' && 'Configurar Valores'}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="mt-6">
+                            <button onClick={onClose} className="w-full bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600">
+                                Fechar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Modal de Troca de Senha
+        function PasswordChangeModal({ currentUser, users, setUsers, onClose, darkMode }) {
+            const [currentPassword, setCurrentPassword] = useState('');
+            const [newPassword, setNewPassword] = useState('');
+            const [confirmPassword, setConfirmPassword] = useState('');
+            const [error, setError] = useState('');
+
+            const handleChangePassword = () => {
+                if (users[currentUser].password !== currentPassword) {
+                    setError('Senha atual incorreta');
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    setError('Nova senha e confirmação não coincidem');
+                    return;
+                }
+                if (newPassword.length < 4) {
+                    setError('A senha deve ter pelo menos 4 caracteres');
+                    return;
+                }
+
+                setUsers({
+                    ...users,
+                    [currentUser]: {
+                        ...users[currentUser],
+                        password: newPassword
+                    }
+                });
+                alert('Senha alterada com sucesso!');
+                onClose();
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl p-6 w-[400px]">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-white">🔑 Alterar Senha</h2>
+                        
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium mb-1 dark:text-white">Senha Atual</label>
+                                <input
+                                    type="password"
+                                    value={currentPassword}
+                                    onChange={(e) => setCurrentPassword(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium mb-1 dark:text-white">Nova Senha</label>
+                                <input
+                                    type="password"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium mb-1 dark:text-white">Confirmar Nova Senha</label>
+                                <input
+                                    type="password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                            </div>
+                            {error && <p className="text-red-500 text-sm">{error}</p>}
+                        </div>
+
+                        <div className="flex gap-2 mt-6">
+                            <button onClick={handleChangePassword} className="flex-1 bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">
+                                Alterar Senha
+                            </button>
+                            <button onClick={onClose} className="flex-1 bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Renderizar a aplicação
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
